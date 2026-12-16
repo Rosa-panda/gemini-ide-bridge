@@ -1,6 +1,6 @@
 /**
  * Gemini IDE Bridge Core (V0.0.6)
- * 自动构建于 2026-03-17T02:04:09.017Z
+ * 自动构建于 2026-12-16T16:36:03.282Z
  */
 var IDE_BRIDGE = (() => {
   var __defProp = Object.defineProperty;
@@ -1869,9 +1869,15 @@ ${structure}\`\`\``;
 
   // src/shared/diff.js
   function computeLineDiff(oldLines, newLines) {
-    const m = oldLines.length;
-    const n = newLines.length;
-    const dp = Array(m + 1).fill(0).map(() => Array(n + 1).fill(0));
+    let m = oldLines.length;
+    let n = newLines.length;
+    const diffs = [];
+    while (m > 0 && n > 0 && oldLines[m - 1] === newLines[n - 1]) {
+      diffs.push({ type: "equal", oldLine: oldLines[m - 1], newLine: newLines[n - 1] });
+      m--;
+      n--;
+    }
+    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
     for (let i2 = 0; i2 <= m; i2++) dp[i2][0] = i2;
     for (let j2 = 0; j2 <= n; j2++) dp[0][j2] = j2;
     for (let i2 = 1; i2 <= m; i2++) {
@@ -1890,33 +1896,38 @@ ${structure}\`\`\``;
         }
       }
     }
-    const diffs = [];
     let i = m, j = n;
     while (i > 0 || j > 0) {
       if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
-        diffs.unshift({ type: "equal", oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
+        diffs.push({ type: "equal", oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
         i--;
         j--;
       } else if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) {
-        diffs.unshift({ type: "modify", oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
+        diffs.push({ type: "modify", oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
         i--;
         j--;
       } else if (i > 0 && (j === 0 || dp[i][j] === dp[i - 1][j] + 1)) {
-        diffs.unshift({ type: "delete", oldLine: oldLines[i - 1] });
+        diffs.push({ type: "delete", oldLine: oldLines[i - 1] });
         i--;
       } else {
-        diffs.unshift({ type: "insert", newLine: newLines[j - 1] });
+        diffs.push({ type: "insert", newLine: newLines[j - 1] });
         j--;
       }
     }
-    return diffs;
+    return diffs.reverse();
   }
   function computeCharDiff(oldText, newText) {
     const oldChars = Array.from(oldText);
     const newChars = Array.from(newText);
-    const m = oldChars.length;
-    const n = newChars.length;
-    const dp = Array(m + 1).fill(0).map(() => Array(n + 1).fill(0));
+    let m = oldChars.length;
+    let n = newChars.length;
+    const diffs = [];
+    while (m > 0 && n > 0 && oldChars[m - 1] === newChars[n - 1]) {
+      diffs.push({ type: "equal", value: oldChars[m - 1] });
+      m--;
+      n--;
+    }
+    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
     for (let i2 = 0; i2 <= m; i2++) dp[i2][0] = i2;
     for (let j2 = 0; j2 <= n; j2++) dp[0][j2] = j2;
     for (let i2 = 1; i2 <= m; i2++) {
@@ -1928,22 +1939,21 @@ ${structure}\`\`\``;
         }
       }
     }
-    const diffs = [];
     let i = m, j = n;
     while (i > 0 || j > 0) {
       if (i > 0 && j > 0 && oldChars[i - 1] === newChars[j - 1]) {
-        diffs.unshift({ type: "equal", value: oldChars[i - 1] });
+        diffs.push({ type: "equal", value: oldChars[i - 1] });
         i--;
         j--;
       } else if (i > 0 && (j === 0 || dp[i][j] === dp[i - 1][j] + 1)) {
-        diffs.unshift({ type: "delete", value: oldChars[i - 1] });
+        diffs.push({ type: "delete", value: oldChars[i - 1] });
         i--;
       } else {
-        diffs.unshift({ type: "insert", value: newChars[j - 1] });
+        diffs.push({ type: "insert", value: newChars[j - 1] });
         j--;
       }
     }
-    return diffs;
+    return diffs.reverse();
   }
   function getChangeRatio(charDiffs) {
     let totalChars = 0;

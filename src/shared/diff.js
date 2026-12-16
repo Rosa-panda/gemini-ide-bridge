@@ -39,11 +39,18 @@
  * @returns {LineDiff[]} 差异数组
  */
 export function computeLineDiff(oldLines, newLines) {
-    const m = oldLines.length;
-    const n = newLines.length;
+    let m = oldLines.length;
+    let n = newLines.length;
+    const diffs = [];
+    // 末尾相同项在原回溯中一定先匹配；先取出它们，缩小编辑距离表。
+    while (m > 0 && n > 0 && oldLines[m - 1] === newLines[n - 1]) {
+        diffs.push({ type: 'equal', oldLine: oldLines[m - 1], newLine: newLines[n - 1] });
+        m--;
+        n--;
+    }
     
     // 动态规划表：dp[i][j] 表示 oldLines[0..i-1] 和 newLines[0..j-1] 的最小编辑距离
-    const dp = Array(m + 1).fill(0).map(() => Array(n + 1).fill(0));
+    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
     
     // 初始化第一行和第一列
     for (let i = 0; i <= m; i++) dp[i][0] = i;
@@ -65,32 +72,31 @@ export function computeLineDiff(oldLines, newLines) {
     }
     
     // 回溯构建差异序列
-    const diffs = [];
     let i = m, j = n;
     
     while (i > 0 || j > 0) {
         if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
             // 相同行
-            diffs.unshift({ type: 'equal', oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
+            diffs.push({ type: 'equal', oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
             i--;
             j--;
         } else if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) {
             // 修改行（替换）
-            diffs.unshift({ type: 'modify', oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
+            diffs.push({ type: 'modify', oldLine: oldLines[i - 1], newLine: newLines[j - 1] });
             i--;
             j--;
         } else if (i > 0 && (j === 0 || dp[i][j] === dp[i - 1][j] + 1)) {
             // 删除行
-            diffs.unshift({ type: 'delete', oldLine: oldLines[i - 1] });
+            diffs.push({ type: 'delete', oldLine: oldLines[i - 1] });
             i--;
         } else {
             // 插入行
-            diffs.unshift({ type: 'insert', newLine: newLines[j - 1] });
+            diffs.push({ type: 'insert', newLine: newLines[j - 1] });
             j--;
         }
     }
     
-    return diffs;
+    return diffs.reverse();
 }
 
 /**
@@ -103,10 +109,17 @@ export function computeCharDiff(oldText, newText) {
     // 使用 Array.from 处理 Unicode 代理对，防止中文/Emoji 乱码
     const oldChars = Array.from(oldText);
     const newChars = Array.from(newText);
-    const m = oldChars.length;
-    const n = newChars.length;
+    let m = oldChars.length;
+    let n = newChars.length;
+    const diffs = [];
+    // 末尾相同项在原回溯中一定先匹配；先取出它们，缩小编辑距离表。
+    while (m > 0 && n > 0 && oldChars[m - 1] === newChars[n - 1]) {
+        diffs.push({ type: 'equal', value: oldChars[m - 1] });
+        m--;
+        n--;
+    }
     
-    const dp = Array(m + 1).fill(0).map(() => Array(n + 1).fill(0));
+    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
     
     for (let i = 0; i <= m; i++) dp[i][0] = i;
     for (let j = 0; j <= n; j++) dp[0][j] = j;
@@ -121,24 +134,23 @@ export function computeCharDiff(oldText, newText) {
         }
     }
     
-    const diffs = [];
     let i = m, j = n;
     
     while (i > 0 || j > 0) {
         if (i > 0 && j > 0 && oldChars[i - 1] === newChars[j - 1]) {
-            diffs.unshift({ type: 'equal', value: oldChars[i - 1] });
+            diffs.push({ type: 'equal', value: oldChars[i - 1] });
             i--;
             j--;
         } else if (i > 0 && (j === 0 || dp[i][j] === dp[i - 1][j] + 1)) {
-            diffs.unshift({ type: 'delete', value: oldChars[i - 1] });
+            diffs.push({ type: 'delete', value: oldChars[i - 1] });
             i--;
         } else {
-            diffs.unshift({ type: 'insert', value: newChars[j - 1] });
+            diffs.push({ type: 'insert', value: newChars[j - 1] });
             j--;
         }
     }
     
-    return diffs;
+    return diffs.reverse();
 }
 
 /**
